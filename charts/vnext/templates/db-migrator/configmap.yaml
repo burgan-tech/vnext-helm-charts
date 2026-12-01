@@ -30,6 +30,8 @@ data:
   {{- end }}
   
 
+  {{- include "vnext.nativeRedisEnvVars" (dict "root" . "vaultEnabled" $dbMigrator.appEnvConfig.Vault__Enabled) | nindent 2 }}
+
   APP_DOMAIN: {{ .Values.global.appDomain | quote }}
   DAPR_APP_ID: {{ printf "vnext-%s-db-migrator-app" ( .Values.global.appDomain ) | quote }}
 

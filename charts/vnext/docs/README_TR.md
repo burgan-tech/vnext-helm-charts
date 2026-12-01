@@ -862,6 +862,27 @@ redis-sentinel:
   enabled: false              # yerleşik Redis'i devre dışı bırak
 ```
 
+### Runtime'ın kendi cache ve lock'ları için native Redis (runtime ≥ 0.0.108)
+
+Orchestrator ve db-migrator, runtime'ın kendi cache ve lock'ları için (component cache, function
+cache'leri, status/transition/resource lock'ları, şema migration lock'u) Redis'e doğrudan bağlanır. Chart
+bağlantıyı, Dapr bileşenlerinin kullandığı Redis'ten türetip bu iki bileşenin ConfigMap'ine yazar:
+Sentinel modu, sentinel listesi olarak `vnext.redisEndpoint` (bundled `redis-sentinel` ya da
+`global.externalRedis.endpoint`), master olarak `global.nativeRedis.sentinelMasterName`. Şifreler
+Vault'tan gelir: runtime, `workflow-secret` içindeki `redis-password` / `sentinel-password` anahtarlarını
+(Dapr bileşenlerinin zaten kullandığı anahtarlar) okur; yeni bir secret gerekmez. Domain'e açık cache'ler
+(State Store task, CacheAside task, function `cache` blokları) Dapr state bileşeninde kalır; bu bileşen
+kurulu kalmalıdır.
+
+```yaml
+global:
+  nativeRedis:
+    cacheProvider: "redis"      # "dapr" = deprecated kaçış yolu, her host'ta aynı değer
+    lockProvider: "redis"
+    sentinelMasterName: "mymaster"
+    username: ""                # sunucu ACL kullanıcısı kullanıyorsa
+```
+
 ## Pub/Sub için Kafka Kullanımı
 
 Runtime'ın kendi pub/sub'ı (instance event'leri, outbox, inbox) varsayılan olarak Redis üzerinde çalışır.
@@ -1219,6 +1240,10 @@ kubectl delete namespace vnext
 | `global.database.connectionString` | PostgreSQL bağlantı dizesi | `"Host=vnext-postgres-headless;..."` |
 | `global.database.clickhouse.enabled` | ClickHouse entegrasyonu | `false` |
 | `global.externalRedis.endpoint` | Harici Redis endpoint'i | `""` |
+| `global.nativeRedis.cacheProvider` / `lockProvider` | Runtime'ın kendi cache / lock'ları: `redis` (native, runtime ≥ 0.0.108) veya `dapr` (deprecated) | `"redis"` |
+| `global.nativeRedis.sentinelMasterName` | Native bağlantının sorduğu Sentinel master adı; Dapr bileşenlerindeki `mymaster` ile aynı kalmalı | `"mymaster"` |
+| `global.nativeRedis.username` | Native bağlantı için Redis ACL kullanıcısı (boş = default kullanıcı) | `""` |
+| `global.nativeRedis.password` / `sentinelPassword` | Yalnız bileşenin `Vault__Enabled` değeri `"false"` iken; Vault açıkken runtime `workflow-secret` içindeki `redis-password` / `sentinel-password` anahtarlarını okur | `""` |
 | `global.dapr.pubsub.type` | Runtime pub/sub broker'ı: `redis` veya `kafka` | `"redis"` |
 | `global.externalKafka.endpoint` | Kafka broker'ları (virgülle ayrılmış) | `""` |
 | `global.externalKafka.auth.*` | SASL kimlik bilgileri, doğrudan veya secret store'dan | – |

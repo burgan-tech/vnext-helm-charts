@@ -861,6 +861,26 @@ redis-sentinel:
   enabled: false              # disable bundled Redis
 ```
 
+### Native Redis for the runtime's own cache and locks (runtime ≥ 0.0.108)
+
+The orchestrator and the db-migrator connect to Redis directly for the runtime's own cache and locks
+(component cache, function caches, status/transition/resource locks, schema-migration lock). The chart
+renders the connection into their ConfigMaps from the same Redis the Dapr components use: Sentinel mode,
+`vnext.redisEndpoint` as the sentinel list (bundled `redis-sentinel` or `global.externalRedis.endpoint`),
+`global.nativeRedis.sentinelMasterName` as the master. Passwords come from Vault: the runtime maps the
+`redis-password` / `sentinel-password` keys of `workflow-secret` — the keys the Dapr components already
+use — so no new secret is needed. Domain-facing caches (State Store task, CacheAside task, function
+`cache` blocks) stay on the Dapr state component, which must remain deployed.
+
+```yaml
+global:
+  nativeRedis:
+    cacheProvider: "redis"      # "dapr" = deprecated escape hatch, same value on every host
+    lockProvider: "redis"
+    sentinelMasterName: "mymaster"
+    username: ""                # Redis ACL user, if the server uses one
+```
+
 ## Using Kafka for Pub/Sub
 
 The runtime's own pub/sub (instance events, outbox, inbox) runs on Redis by default. Set
@@ -1217,6 +1237,10 @@ kubectl delete namespace vnext
 | `global.database.connectionString` | PostgreSQL connection string | `"Host=vnext-postgres-headless;..."` |
 | `global.database.clickhouse.enabled` | ClickHouse integration | `false` |
 | `global.externalRedis.endpoint` | External Redis endpoint | `""` |
+| `global.nativeRedis.cacheProvider` / `lockProvider` | Runtime's own cache / locks: `redis` (native, runtime ≥ 0.0.108) or `dapr` (deprecated) | `"redis"` |
+| `global.nativeRedis.sentinelMasterName` | Sentinel master the native connection asks for; keep equal to the Dapr components' `mymaster` | `"mymaster"` |
+| `global.nativeRedis.username` | Redis ACL user for the native connection (empty = default user) | `""` |
+| `global.nativeRedis.password` / `sentinelPassword` | Only when the component's `Vault__Enabled` is `"false"`; with Vault the runtime reads `redis-password` / `sentinel-password` from `workflow-secret` | `""` |
 | `global.dapr.pubsub.type` | Broker for the runtime pub/sub: `redis` or `kafka` | `"redis"` |
 | `global.externalKafka.endpoint` | Kafka brokers (comma-separated) | `""` |
 | `global.externalKafka.auth.*` | SASL credentials, inline or from the secret store | – |

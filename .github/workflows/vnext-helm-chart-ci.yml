@@ -282,8 +282,16 @@ jobs:
               if seen_s[k]:
                   bad.append(f'{k} must stay UNSCOPED (every component auth.secretStore); got {seen_s[k]}')
           txt = open('/tmp/scoped.yaml').read()
-          if 'Redis__' in txt:
-              bad.append('Redis__ is dead config (runtime dropped AddRedis) and must not be emitted')
+          # Redis__* is the runtime's native Redis connection (system cache + locks). Only the
+          # orchestrator and the db-migrator open it; both must get it, nobody else may.
+          redis_hosts = {'test-release-vnext-orchestrator-config', 'test-release-vnext-db-migrator-config'}
+          for d in docs:
+              m = re.search(r'^\s*name:\s*(\S+)', d, re.M)
+              name = m.group(1) if m else '?'
+              if 'Redis__' in d and name not in redis_hosts:
+                  bad.append(f'{name}: Redis__ belongs to the orchestrator and db-migrator only')
+              if name in redis_hosts and 'Redis__Mode:' not in d:
+                  bad.append(f'{name}: missing Redis__Mode (native Redis needs an endpoint)')
           # components-contrib tags these redisMaxRetries / redisMaxRetryInterval. Emitting
           # the go-redis names instead makes Dapr fail component init at runtime:
           #   "can't parse maxRetryBackoff field: strconv.ParseInt: parsing \"2s\""
