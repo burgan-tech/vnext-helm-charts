@@ -36,6 +36,8 @@ data:
   Workflow__PythonRuntime__AppId: {{ .Values.pythonRuntime.dapr.appId | default (include "vnext.daprAppId" (dict "component" "python-runtime" "appDomain" .Values.global.appDomain)) | quote }}
   {{- end }}
 
+  {{- include "vnext.nativeRedisEnvVars" (dict "root" . "vaultEnabled" .Values.orchestrator.appEnvConfig.Vault__Enabled) | nindent 2 }}
+
   APP_DOMAIN: {{ .Values.global.appDomain | quote }}
   DAPR_APP_ID: {{ printf "vnext-%s-app" ( .Values.global.appDomain ) | quote }}
 

@@ -978,3 +978,42 @@ Usage: {{ include "vnext.runtimeConfig.volumeMount" . | nindent 12 }}
   readOnly: true
 {{- end -}}
 {{- end -}}
+
+{{/*
+Native Redis connection of the runtime's own cache and locks (runtime >= 0.0.108).
+Renders DistributedCache/DistributedLock providers and the Aether Redis:* settings for a Sentinel
+connection to the same Redis the Dapr components use (vnext.redisEndpoint, same master name).
+Passwords: with Vault the runtime maps the workflow-secret's redis-password / sentinel-password keys
+itself; they are rendered here only when Vault is disabled for the component and a value is given.
+Usage: {{ include "vnext.nativeRedisEnvVars" (dict "root" . "vaultEnabled" "true") }}
+*/}}
+{{- define "vnext.nativeRedisEnvVars" -}}
+{{- $root := .root -}}
+{{- $cfg := $root.Values.global.nativeRedis | default dict -}}
+{{- $cache := $cfg.cacheProvider | default "redis" -}}
+{{- $lock := $cfg.lockProvider | default "redis" -}}
+{{- range $p := list $cache $lock }}
+{{- if not (has $p (list "redis" "dapr")) }}
+{{- fail (printf "global.nativeRedis.cacheProvider/lockProvider must be \"redis\" or \"dapr\", got %q" $p) }}
+{{- end }}
+{{- end }}
+# Runtime's own cache and locks: native Redis (dapr = deprecated escape hatch)
+DistributedCache__Provider: {{ $cache | quote }}
+DistributedLock__Provider: {{ $lock | quote }}
+Redis__Mode: "Sentinel"
+Redis__Sentinel__Masters__0: {{ $cfg.sentinelMasterName | default "mymaster" | quote }}
+{{- range $i, $endpoint := splitList "," (include "vnext.redisEndpoint" $root) }}
+Redis__Sentinel__Sentinels__{{ $i }}: {{ trim $endpoint | quote }}
+{{- end }}
+{{- if $cfg.username }}
+Redis__User: {{ $cfg.username | quote }}
+{{- end }}
+{{- if eq (toString .vaultEnabled) "false" }}
+{{- if $cfg.password }}
+Redis__Password: {{ $cfg.password | quote }}
+{{- end }}
+{{- if $cfg.sentinelPassword }}
+Redis__Sentinel__Password: {{ $cfg.sentinelPassword | quote }}
+{{- end }}
+{{- end }}
+{{- end -}}

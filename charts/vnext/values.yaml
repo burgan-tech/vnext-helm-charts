@@ -506,6 +506,28 @@ global:
   externalRedis:
       endpoint: ""
 
+  # Native Redis connection of the runtime's OWN cache and locks (component cache, function caches,
+  # status/transition/resource locks, schema-migration lock). From runtime 0.0.108 these default to a
+  # direct StackExchange.Redis connection instead of the Dapr state/lock components; domain-facing
+  # caches (State Store task, CacheAside task, function cache blocks) stay on the Dapr state component.
+  # Rendered into the orchestrator and db-migrator ConfigMaps. The connection uses the same Redis as
+  # the Dapr components: Sentinel mode, sentinels from global.externalRedis.endpoint (or the bundled
+  # redis-sentinel), the same master name.
+  nativeRedis:
+    # DistributedCache__Provider / DistributedLock__Provider: "redis" (default) or "dapr" (deprecated
+    # escape hatch; every host of a domain must use the same value).
+    cacheProvider: "redis"
+    lockProvider: "redis"
+    # Must match sentinelMasterName of the Dapr Redis components (hard-coded "mymaster" there).
+    sentinelMasterName: "mymaster"
+    # Redis ACL user (Redis 6+). Empty = the default user, which requirepass alone expects.
+    username: ""
+    # Passwords. With Vault__Enabled "true" (default) leave these empty: the runtime reads the
+    # redis-password / sentinel-password keys of the Vault workflow-secret, the same keys the Dapr
+    # Redis components use. Only rendered when the component's Vault__Enabled is "false".
+    password: ""
+    sentinelPassword: ""
+
   # External Kafka endpoint configuration
   externalKafka:
       endpoint: ""
